@@ -145,4 +145,78 @@ function openAddTransactionForm(defaultType = 'expense') {
   openModal(T('add_expense') + ' / ' + T('add_income'), `
     <div class="segmented" id="txnTypeSeg">
       <button data-t="expense" class="${defaultType === 'expense' ? 'active' : ''}">${T('expense')}</button>
-      <button data-t="income" class="${defaultType === 'income' ? 'active' : ''}">
+      <button data-t="income" class="${defaultType === 'income' ? 'active' : ''}">${T('income')}</button>
+    </div>
+    <div class="form-group"><label>${T('amount')}</label>
+      <input id="txnAmount" type="number" inputmode="decimal" placeholder="0" /></div>
+    <div class="form-group"><label>${T('account')}</label>
+      <select id="txnAccount">${accounts.map(a => `<option value="${a.id}">${accName(a)}</option>`).join('')}</select></div>
+    <div class="form-group"><label>${T('category')}</label>
+      <select id="txnCategory">${categories.map(c => `<option value="${c.id}">${c.icon} ${catName(c)}</option>`).join('')}</select></div>
+    <div class="form-row">
+      <div class="form-group"><label>${T('date')}</label>
+        <input id="txnDate" type="date" value="${new Date().toISOString().slice(0,10)}" /></div>
+    </div>
+    <div class="form-group"><label>${T('note')}</label><input id="txnNote" /></div>
+    <button class="btn btn-primary btn-block" id="saveTxnBtn">${T('save')}</button>
+  `, (body) => {
+    let currentType = defaultType;
+    const catSel = body.querySelector('#txnCategory');
+
+    const refreshCategories = () => {
+      const cats = DB.categories(currentType);
+      catSel.innerHTML = cats.map(c => `<option value="${c.id}">${c.icon} ${catName(c)}</option>`).join('');
+    };
+
+    body.querySelectorAll('#txnTypeSeg button').forEach(b => {
+      b.onclick = () => {
+        body.querySelectorAll('#txnTypeSeg button').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        currentType = b.dataset.t;
+        refreshCategories();
+      };
+    });
+
+    body.querySelector('#saveTxnBtn').onclick = () => {
+      try {
+        DB.addTransaction({
+          type: currentType,
+          amount: body.querySelector('#txnAmount').value,
+          accountId: body.querySelector('#txnAccount').value,
+          categoryId: catSel.value,
+          date: body.querySelector('#txnDate').value,
+          note: body.querySelector('#txnNote').value.trim()
+        });
+        closeModal(); render(); toast(T('saved'));
+      } catch (e) { toast(e.message); }
+    };
+  });
+}
+
+/* ---------- Boot ---------- */
+window.addEventListener('DOMContentLoaded', () => {
+  DB.load();
+  applyTheme();
+  render();
+
+  document.querySelectorAll('.nav-btn').forEach(b => {
+    b.onclick = () => navigate(b.dataset.nav);
+  });
+
+  document.getElementById('themeToggle').onclick = () => {
+    const s = DB.get().settings;
+    s.theme = s.theme === 'dark' ? 'light' : 'dark';
+    DB.save(); applyTheme();
+  };
+  document.getElementById('langToggle').onclick = () => {
+    const s = DB.get().settings;
+    s.lang = s.lang === 'bn' ? 'en' : 'bn';
+    DB.save(); render();
+  };
+
+  document.getElementById('fab').onclick = () => openAddTransactionForm('expense');
+  document.getElementById('modalClose').onclick = closeModal;
+  document.getElementById('modal').addEventListener('click', (e) => {
+    if (e.target.id === 'modal') closeModal();
+  });
+});
